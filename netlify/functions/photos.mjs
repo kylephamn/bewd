@@ -2,6 +2,9 @@ import { getStore } from "@netlify/blobs";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const INDEX_KEY = "index";
+const SETTINGS_KEY = "settings";
+const THEMES = ["waves", "museum"];
+const DEFAULT_THEME = "waves";
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const store = () => getStore({ name: "cat-photos", consistency: "strong" });
@@ -53,6 +56,29 @@ export default async (req, context) => {
   if (path === "/api/check") {
     if (method !== "POST") return text("Method not allowed", 405);
     return passwordOk(req) ? json({ ok: true }) : json({ ok: false }, 401);
+  }
+
+  // /api/settings: site-wide theme. Public read, password to change.
+  if (path === "/api/settings") {
+    const s = store();
+    if (method === "GET") {
+      const saved = await s.get(SETTINGS_KEY, { type: "json" });
+      const theme = THEMES.includes(saved?.theme) ? saved.theme : DEFAULT_THEME;
+      return json({ theme });
+    }
+    if (method === "PUT") {
+      if (!passwordOk(req)) return json({ error: "Unauthorized" }, 401);
+      let body;
+      try {
+        body = await req.json();
+      } catch {
+        return json({ error: "Invalid JSON" }, 400);
+      }
+      if (!THEMES.includes(body?.theme)) return json({ error: "Unknown theme" }, 400);
+      await s.setJSON(SETTINGS_KEY, { theme: body.theme });
+      return json({ theme: body.theme });
+    }
+    return text("Method not allowed", 405);
   }
 
   // /api/photos/:id
@@ -122,5 +148,5 @@ export default async (req, context) => {
 };
 
 export const config = {
-  path: ["/api/photos", "/api/photos/:id", "/api/check"],
+  path: ["/api/photos", "/api/photos/:id", "/api/check", "/api/settings"],
 };
