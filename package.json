@@ -1,0 +1,8 @@
+{
+  "name": "bewd",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^11"
+  }
+}
